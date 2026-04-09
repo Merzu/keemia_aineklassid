@@ -372,10 +372,10 @@ function endGame() {
     document.getElementById("final-score").innerText = `${score} punkti ${QUESTIONS.length}-st (${percent}%)`;
 
     let message = "";
-    if (percent === 100) message = "Hiilgav! Oled 9. klassi keemias tõeline meister. 🏆";
-    else if (percent >= 75) message = "Väga tubli töö! Põhitõed on sul kenasti selged. 🌟";
+    if (percent === 100) message = "Tundub, et pea lõikab. 🏆";
+    else if (percent >= 75) message = "Väga tubli töö! Põhikoolist on midagi ikka meeles. 🌟";
     else if (percent >= 50) message = "Kontrolltöö saaksid tehtud, aga kordamine teeks head. 👍";
-    else message = "Tasub veel õpikut sirvida, aineklassid vajavad harjutamist. 📚";
+    else message = "Tasub veel õppida, aineklassid vajavad harjutamist. 📚";
 
     document.getElementById("final-message").innerText = message;
 }
