@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚗️ Aineklasside Analüüs</title>
+    <style>
+        /* Tume labori disain */
+        :root {
+            --bg-color: #0f172a;
+            --panel-color: #1e293b;
+            --text-color: #e2e8f0;
+            --accent-color: #38bdf8;
+            --btn-bg: #334155;
+            --btn-hover: #475569;
+            --correct-color: #10b981;
+            --wrong-color: #ef4444;
+            --selected-color: #fbbf24;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        #app-container {
+            width: 100%;
+            max-width: 750px;
+            background-color: var(--bg-color);
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Ülemine paneel */
+        #top-panel {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Consolas', monospace;
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+        }
+
+        #score-label {
+            color: var(--accent-color);
+        }
+
+        /* Küsimuse kast */
+        #question-box {
+            background-color: var(--panel-color);
+            border: 2px solid var(--panel-color);
+            border-radius: 8px;
+            padding: 30px 20px;
+            text-align: center;
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: var(--accent-color);
+            margin-bottom: 20px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Nupud ja tegevusala */
+        #action-area {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background-color: var(--btn-bg);
+            color: var(--text-color);
+            border: none;
+            padding: 15px 20px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            width: 100%;
+        }
+
+        .btn:hover:not(:disabled) {
+            background-color: var(--btn-hover);
+        }
+
+        .btn:disabled {
+            cursor: default;
+        }
+
+        /* Ühendamise minimängu layout */
+        .match-container {
+            display: flex;
+            gap: 20px;
+        }
+
+        .match-column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Tagasiside */
+        #feedback-label {
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            min-height: 30px;
+        }
+
+        /* Tulemuste ekraan */
+        #end-screen {
+            text-align: center;
+            display: none;
+        }
+
+        #end-screen h1 {
+            color: var(--accent-color);
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="game-screen">
+        <div id="top-panel">
+            <span id="progress-label">🧪 Katse: 1 / 20</span>
+            <span id="score-label">🔬 Skoor: 0</span>
+        </div>
+        
+        <div id="question-box">Laen küsimust...</div>
+        
+        <div id="action-area"></div>
+        
+        <div id="feedback-label"></div>
+    </div>
+
+    <div id="end-screen">
+        <h1>Eksperiment Lõppenud!</h1>
+        <h2 id="final-score"></h2>
+        <p id="final-message" style="font-size: 1.2rem;"></p>
+        <button class="btn" onclick="location.reload()" style="background-color: var(--accent-color); color: var(--bg-color); margin-top: 20px;">Alusta uuesti</button>
+    </div>
+</div>
+
+<script>
+// --- MÄNGU ANDMEBAAS ---
+const QUESTIONS = [
+    {type: "mcq", q: "Kuidas nimetatakse aineid, mis koosnevad kahest elemendist, millest üks on hapnik?", opts: ["Happed", "Alused", "Oksiidid", "Soolad"], ans: 2},
+    {type: "mcq", q: "Milline on soolhappe (vesinikkloriidhappe) õige valem?", opts: ["HCl", "H₂SO₄", "HNO₃", "H₂O"], ans: 0},
+    {type: "match", q: "Minimäng: Ühenda hape ja tema soolade nimetuse lõpp!", pairs: {"Väävelhape (H₂SO₄)": "-sulfaat", "Soolhape (HCl)": "-kloriid", "Lämmastikhape (HNO₃)": "-nitraat", "Süsihape (H₂CO₃)": "-karbonaat"}},
+    {type: "mcq", q: "Kuidas on keemiliselt õige nimetada igapäevast keedusoola (NaCl)?", opts: ["Naatriumoksiid", "Naatriumhüdroksiid", "Naatriumkloriid", "Naatriumsulfaat"], ans: 2},
+    {type: "mcq", q: "Mis ioonid tekivad alati, kui alused (nt NaOH) lahustuvad vees?", opts: ["Vesinikioonid (H⁺)", "Hüdroksiidioonid (OH⁻)", "Oksiidioonid (O²⁻)", "Kloriidioonid (Cl⁻)"], ans: 1},
+    {type: "match", q: "Minimäng: Ühenda oksiidi keemiline valem ja selle õige nimetus!", pairs: {"CO₂": "Süsinikdioksiid", "SO₂": "Vääveldioksiid", "CaO": "Kaltsiumoksiid", "CuO": "Vask(II)oksiid"}},
+    {type: "mcq", q: "Mis on süsihappegaasi (CO₂) aineklass?", opts: ["Happed", "Soolad", "Alused", "Oksiidid"], ans: 3},
+    {type: "mcq", q: "Mis tekib, kui hape ja alus omavahel reageerivad (neutralisatsioonireaktsioon)?", opts: ["Sool ja vesi", "Kaks uut hapet", "Oksiid ja vesi", "Uus alus"], ans: 0},
+    {type: "match", q: "Minimäng: Ühenda igapäevaelust tuntud aine ja selle õige aineklass!", pairs: {"Söögisooda": "Sool", "Seebikivi (torupuhasti)": "Alus", "Akuhappe": "Hape", "Raua rooste": "Oksiid"}},
+    {type: "mcq", q: "Milline on väävelhappe õige valem?", opts: ["H₂S", "H₂SO₃", "H₂SO₄", "HCl"], ans: 2},
+    {type: "mcq", q: "Mida teeb indikaator fenoolftaleiin aluselises keskkonnas?", opts: ["Jääb värvituks", "Muutub siniseks", "Muutub kollaseks", "Muutub vaarikapunaseks"], ans: 3},
+    {type: "mcq", q: "Milline aineklass koosneb metalli katioonist ja happeanioonist?", opts: ["Oksiidid", "Happed", "Alused", "Soolad"], ans: 3},
+    {type: "match", q: "Minimäng: Ühenda aluse keemiline valem ja selle nimetus!", pairs: {"NaOH": "Naatriumhüdroksiid", "KOH": "Kaaliumhüdroksiid", "Ca(OH)₂": "Kaltsiumhüdroksiid", "Ba(OH)₂": "Baariumhüdroksiid"}},
+    {type: "mcq", q: "Milline neist on alumiiniumhüdroksiidi valem?", opts: ["Al₂O₃", "Al(OH)₃", "AlCl₃", "HAlO₂"], ans: 1},
+    {type: "mcq", q: "Kuidas lõppevad reeglina hapnikuta hapete soolade nimetused (nt K₂S, NaCl)?", opts: ["-aat", "-it", "-iid", "-oksiid"], ans: 2},
+    {type: "mcq", q: "Mis ioonid tekivad alati, kui hape (nt HCl) lahustub vees?", opts: ["Vesinikioonid (H⁺)", "Hüdroksiidioonid (OH⁻)", "Oksiidioonid (O²⁻)", "Kloriidioonid (Cl⁻)"], ans: 0},
+    {type: "match", q: "Minimäng: Ühenda tuntud hape ja tema õige keemiline valem!", pairs: {"Lämmastikhape": "HNO₃", "Fosforhape": "H₃PO₄", "Süsihape": "H₂CO₃", "Väävelhape": "H₂SO₄"}},
+    {type: "mcq", q: "Mis aineklass tekib aktiivse metalli oksiidi (nt CaO) reageerimisel veega?", opts: ["Hape", "Alus (leelis)", "Sool", "Uus oksiid"], ans: 1},
+    {type: "mcq", q: "Millise aineklassi vesilahused muudavad indikaator lakmuse punaseks?", opts: ["Happed", "Alused", "Soolad", "Oksiidid"], ans: 0},
+    {type: "mcq", q: "Vask(II)sulfaat (CuSO₄) on tuntud taimekaitsevahend. Kuhu see kuulub?", opts: ["Soolad", "Happed", "Alused", "Oksiidid"], ans: 0}
+];
+
+// --- MÄNGU LOOGIKA ---
+let currentQIndex = 0;
+let score = 0;
+
+// Elemendid
+const progressLabel = document.getElementById("progress-label");
+const scoreLabel = document.getElementById("score-label");
+const questionBox = document.getElementById("question-box");
+const actionArea = document.getElementById("action-area");
+const feedbackLabel = document.getElementById("feedback-label");
+
+function loadQuestion() {
+    if (currentQIndex >= QUESTIONS.length) {
+        endGame();
+        return;
+    }
+
+    actionArea.innerHTML = "";
+    feedbackLabel.innerHTML = "";
+    
+    let qData = QUESTIONS[currentQIndex];
+    progressLabel.innerText = `🧪 Katse: ${currentQIndex + 1} / ${QUESTIONS.length}`;
+    scoreLabel.innerText = `🔬 Skoor: ${score}`;
+    questionBox.innerText = qData.q;
+
+    if (qData.type === "mcq") {
+        buildMCQ(qData);
+    } else if (qData.type === "match") {
+        buildMatch(qData);
+    }
+}
+
+function buildMCQ(qData) {
+    qData.opts.forEach((opt, index) => {
+        let btn = document.createElement("button");
+        btn.className = "btn";
+        btn.innerText = opt;
+        btn.onclick = () => checkMCQ(index, qData.ans, btn);
+        actionArea.appendChild(btn);
+    });
+}
+
+function checkMCQ(selectedIndex, correctIndex, clickedBtn) {
+    let buttons = actionArea.getElementsByClassName("btn");
+    for (let btn of buttons) {
+        btn.disabled = true;
+    }
+
+    if (selectedIndex === correctIndex) {
+        score++;
+        scoreLabel.innerText = `🔬 Skoor: ${score}`;
+        clickedBtn.style.backgroundColor = "var(--correct-color)";
+        feedbackLabel.innerHTML = "<span style='color: var(--correct-color);'>✅ Õige!</span>";
+    } else {
+        clickedBtn.style.backgroundColor = "var(--wrong-color)";
+        buttons[correctIndex].style.backgroundColor = "var(--correct-color)";
+        feedbackLabel.innerHTML = "<span style='color: var(--wrong-color);'>❌ Vale!</span>";
+    }
+
+    setTimeout(() => {
+        currentQIndex++;
+        loadQuestion();
+    }, 1500);
+}
+
+// Abifunktsioon massiivi segamiseks
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+function buildMatch(qData) {
+    let leftItems = Object.keys(qData.pairs);
+    let rightItems = Object.values(qData.pairs);
+
+    // Segame nii kaua, kuni ükski õige paar pole samal real (Derangement)
+    let aligned = true;
+    while (aligned) {
+        shuffle(leftItems);
+        shuffle(rightItems);
+        aligned = false;
+        for (let i = 0; i < leftItems.length; i++) {
+            if (qData.pairs[leftItems[i]] === rightItems[i]) {
+                aligned = true;
+                break;
+            }
+        }
+    }
+
+    let matchContainer = document.createElement("div");
+    matchContainer.className = "match-container";
+    
+    let leftCol = document.createElement("div");
+    leftCol.className = "match-column";
+    
+    let rightCol = document.createElement("div");
+    rightCol.className = "match-column";
+
+    let selectedLeftBtn = null;
+    let selectedLeftText = null;
+    let matchedCount = 0;
+
+    // Vasakud nupud
+    leftItems.forEach(item => {
+        let btn = document.createElement("button");
+        btn.className = "btn";
+        btn.innerText = item;
+        btn.onclick = () => {
+            if (selectedLeftBtn && !selectedLeftBtn.disabled) {
+                selectedLeftBtn.style.backgroundColor = ""; // Reset eelmine
+            }
+            selectedLeftBtn = btn;
+            selectedLeftText = item;
+            btn.style.backgroundColor = "var(--selected-color)";
+            btn.style.color = "#000"; // Tume tekst kollasel taustal
+        };
+        leftCol.appendChild(btn);
+    });
+
+    // Paremad nupud
+    rightItems.forEach(item => {
+        let btn = document.createElement("button");
+        btn.className = "btn";
+        btn.innerText = item;
+        btn.onclick = () => {
+            if (!selectedLeftBtn) {
+                feedbackLabel.innerHTML = "<span style='color: var(--selected-color);'>⚠️ Vali esmalt vasakult tulbast!</span>";
+                return;
+            }
+
+            let correctMatch = qData.pairs[selectedLeftText];
+            
+            if (item === correctMatch) {
+                // Õige
+                selectedLeftBtn.style.backgroundColor = "var(--correct-color)";
+                selectedLeftBtn.style.color = "var(--text-color)";
+                selectedLeftBtn.disabled = true;
+                
+                btn.style.backgroundColor = "var(--correct-color)";
+                btn.disabled = true;
+                
+                feedbackLabel.innerHTML = "<span style='color: var(--correct-color);'>✅ Paar leitud!</span>";
+                matchedCount++;
+                selectedLeftBtn = null;
+
+                if (matchedCount === Object.keys(qData.pairs).length) {
+                    score++;
+                    feedbackLabel.innerHTML = "<span style='color: var(--correct-color);'>🎉 Kõik paarid leitud!</span>";
+                    setTimeout(() => {
+                        currentQIndex++;
+                        loadQuestion();
+                    }, 1500);
+                }
+            } else {
+                // Vale
+                feedbackLabel.innerHTML = "<span style='color: var(--wrong-color);'>❌ Need ei käi kokku!</span>";
+                
+                let tempLeft = selectedLeftBtn;
+                tempLeft.style.backgroundColor = "var(--wrong-color)";
+                tempLeft.style.color = "var(--text-color)";
+                btn.style.backgroundColor = "var(--wrong-color)";
+                
+                selectedLeftBtn = null;
+
+                setTimeout(() => {
+                    if (!tempLeft.disabled) {
+                        tempLeft.style.backgroundColor = "";
+                    }
+                    if (!btn.disabled) {
+                        btn.style.backgroundColor = "";
+                    }
+                }, 800);
+            }
+        };
+        rightCol.appendChild(btn);
+    });
+
+    matchContainer.appendChild(leftCol);
+    matchContainer.appendChild(rightCol);
+    actionArea.appendChild(matchContainer);
+}
+
+function endGame() {
+    document.getElementById("game-screen").style.display = "none";
+    let endScreen = document.getElementById("end-screen");
+    endScreen.style.display = "block";
+
+    let percent = Math.round((score / QUESTIONS.length) * 100);
+    document.getElementById("final-score").innerText = `${score} punkti ${QUESTIONS.length}-st (${percent}%)`;
+
+    let message = "";
+    if (percent === 100) message = "Hiilgav! Oled 9. klassi keemias tõeline meister. 🏆";
+    else if (percent >= 75) message = "Väga tubli töö! Põhitõed on sul kenasti selged. 🌟";
+    else if (percent >= 50) message = "Kontrolltöö saaksid tehtud, aga kordamine teeks head. 👍";
+    else message = "Tasub veel õpikut sirvida, aineklassid vajavad harjutamist. 📚";
+
+    document.getElementById("final-message").innerText = message;
+}
+
+// Käivita esimene küsimus
+loadQuestion();
+</script>
+
+</body>
+</html>
